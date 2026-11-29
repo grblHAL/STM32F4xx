@@ -2800,7 +2800,7 @@ bool driver_init (void)
 #else
     hal.info = "STM32F401";
 #endif
-    hal.driver_version = "261104";
+    hal.driver_version = "261129";
     hal.driver_url = GRBL_URL "/STM32F4xx";
 #ifdef BOARD_NAME
     hal.board = BOARD_NAME;
@@ -3087,6 +3087,10 @@ bool driver_init (void)
     driver_spindles_init();
 #endif
 
+#if SPINDLE_ENCODER_ENABLE || (QEI_ENABLE && defined(QEI_PORT))
+    driver_encoders_init();
+#endif
+
 #if STEP_INJECT_ENABLE
     if((step_pulse.inject.timer = hal.timer.claim((timer_cap_t){ .periodic = Off }, 100))) {
         hal.stepper.output_step = stepperOutputStep;
@@ -3100,10 +3104,6 @@ bool driver_init (void)
 #elif TRINAMIC_UART_ENABLE
     extern void tmc_uart_init (void);
     tmc_uart_init();
-#endif
-
-#if SPINDLE_ENCODER_ENABLE || (QEI_ENABLE && defined(QEI_PORT))
-    driver_encoders_init();
 #endif
 
 #ifdef HAS_BOARD_INIT

@@ -362,7 +362,7 @@ hal_timer_t timerClaim (timer_cap_t cap, uint32_t timebase)
     uint_fast8_t idx, n_timers = sizeof(timers) / sizeof(dtimer_t);
 
     for(idx = 0; idx < n_timers; idx++) {
-        if((t = timers[idx].claimed && timers[idx].cap.resolution != cap.resolution ? NULL : &timers[idx])) {
+        if((t = !timers[idx].claimed && timers[idx].cap.resolution == cap.resolution ? &timers[idx] : NULL)) {
 
             uint32_t f = timer_clk_enable(timers[idx].timer) / 1000;
 
