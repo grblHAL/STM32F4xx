@@ -222,29 +222,6 @@
 #define STEPPER_TIMER_IRQn          timerINT(STEPPER_TIMER_N)
 #define STEPPER_TIMER_IRQHandler    timerHANDLER(STEPPER_TIMER_N)
 
-#if SPINDLE_ENCODER_ENABLE
-
-#ifndef RPM_COUNTER_N
-#define RPM_COUNTER_N   3
-#endif
-#ifndef RPM_TIMER_N
-#define RPM_TIMER_N     2
-#endif
-
-#define RPM_COUNTER                 timer(RPM_COUNTER_N)
-#define RPM_COUNTER_BASE            timerBase(RPM_COUNTER_N)
-#define RPM_COUNTER_CLKEN           timerCLKEN(RPM_COUNTER_N)
-#define RPM_COUNTER_IRQn            timerINT(RPM_COUNTER_N)
-#define RPM_COUNTER_IRQHandler      timerHANDLER(RPM_COUNTER_N)
-
-#define RPM_TIMER                   timer(RPM_TIMER_N)
-#define RPM_TIMER_BASE              timerBase(RPM_TIMER_N)
-#define RPM_TIMER_CLKEN             timerCLKEN(RPM_TIMER_N)
-#define RPM_TIMER_IRQn              timerINT(RPM_TIMER_N)
-#define RPM_TIMER_IRQHandler        timerHANDLER(RPM_TIMER_N)
-
-#endif //  SPINDLE_ENCODER_ENABLE
-
 #if TRINAMIC_UART_ENABLE == 2
 #ifndef TMC_UART_TIMER_N
 #define TMC_UART_TIMER_N            7

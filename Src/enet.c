@@ -40,26 +40,22 @@
 
 #include "networking/networking.h"
 
-#define MDNS_TTL 32
-
 static bool dhcp = false;
-static char IPAddress[IP4ADDR_STRLEN_MAX], if_name[NETIF_NAMESIZE] = "";
-static stream_type_t active_stream = StreamType_Null;
-static network_services_t services = {0}, allowed_services;
+static network_services_t allowed_services;
 static nvs_address_t nvs_address;
-static network_settings_t ethernet, network;
+static network_settings_t ethernet;
 static char netservices[NETWORK_SERVICES_LEN] = "";
-static network_flags_t network_status = {};
+static netadapter_t network;
 
 #if MQTT_ENABLE
 
-static void status_event_publish (network_flags_t changed)
+static void status_event_publish (network_flags_t changed);
 
 static on_mqtt_client_connected_ptr on_client_connected;
 
 static void mqtt_connection_changed (bool connected)
 {
-    network_status.mqtt_connected = connected;
+    network.status.mqtt_connected = connected;
 
     status_event_publish((network_flags_t){ .mqtt_connected = On });
 
@@ -73,29 +69,29 @@ static network_info_t *get_info (const char *interface)
 {
     static network_info_t info = {};
 
-    if(interface == if_name) {
+    if(interface == network.if_name) {
 
-        memcpy(&info.status, &network, sizeof(network_settings_t));
+        memcpy(&info.status, &network.cfg, sizeof(network_settings_t));
 
-        strcpy(info.status.ip, network_status.ip_aquired ? IPAddress : "");
+        strcpy(info.status.ip, network.status.ip_aquired ? network.ip : "");
 
         if(info.status.ip_mode == IpMode_DHCP) {
             *info.status.gateway = '\0';
             *info.status.mask = '\0';
         }
 
-        info.interface = (const char *)if_name;
+        info.interface = (const char *)network.if_name;
         info.is_ethernet = true;
-        info.link_up = network_status.link_up;
+        info.link_up = network.status.link_up;
         info.dhcp = dhcp;
         info.mbps = 100;
-        info.status.services = services;
+        info.status.services = network.services;
 
         struct netif *netif = netif_default; // netif_find(info.interface);
 
         if(netif) {
 
-            if(network_status.link_up) {
+            if(network.status.link_up) {
                 ip4addr_ntoa_r(netif_ip_gw4(netif), info.status.gateway, IP4ADDR_STRLEN_MAX);
                 ip4addr_ntoa_r(netif_ip_netmask4(netif), info.status.mask, IP4ADDR_STRLEN_MAX);
             }
@@ -115,33 +111,13 @@ static network_info_t *get_info (const char *interface)
 
 static void status_event_out (void *data)
 {
-    networking.event(if_name, (network_status_t){ .value = (uint32_t)data });
+    networking.event(network.if_name, (network_status_t){ .value = (uint32_t)data });
 }
 
 static void status_event_publish (network_flags_t changed)
 {
-    task_add_immediate(status_event_out, (void *)((network_status_t){ .changed = changed, .flags = network_status }).value);
+    task_add_immediate(status_event_out, (void *)((network_status_t){ .changed = changed, .flags = network.status }).value);
 }
-
-#if MDNS_ENABLE
-
-static void mdns_device_info (struct mdns_service *service, void *txt_userdata)
-{
-    char build[20] = "build=";
-
-    strcat(build, uitoa(GRBL_BUILD));
-    mdns_resp_add_service_txtitem(service, "model=grblHAL", 13);
-    mdns_resp_add_service_txtitem(service, (char *)txt_userdata, strlen((char *)txt_userdata));
-    mdns_resp_add_service_txtitem(service, build, strlen(build));
-}
-
-static void mdns_service_info (struct mdns_service *service, void *txt_userdata)
-{
-    if(txt_userdata)
-        mdns_resp_add_service_txtitem(service, (char *)txt_userdata, strlen((char *)txt_userdata));
-}
-
-#endif
 
 static void netif_status_callback (struct netif *netif)
 {
@@ -153,80 +129,19 @@ static void netif_status_callback (struct netif *netif)
         return;
 #endif
 
-    ip4addr_ntoa_r(netif_ip_addr4(netif), IPAddress, IP4ADDR_STRLEN_MAX);
+    ip4addr_ntoa_r(netif_ip_addr4(netif), network.ip, IP4ADDR_STRLEN_MAX);
 
-    if(network.ip_mode == IpMode_Static && !dhcp) {
+    if(network.cfg.ip_mode == IpMode_Static && !dhcp) {
 
         static dhcp_server_t dhcp_data;
 
-        dhcp = dhcp_server_init(&dhcp_data, (ip_addr_t *)&network.ip, (ip_addr_t *)&network.mask);
+        dhcp = dhcp_server_init(&dhcp_data, (ip_addr_t *)&network.cfg.ip, (ip_addr_t *)&network.cfg.mask);
     }
 
-#if TELNET_ENABLE
-    if(network.services.telnet && !services.telnet)
-        services.telnet =  telnetd_init(network.telnet_port);
-#endif
+    networking_start_services(netif, &network);
 
-#if FTP_ENABLE
-    if(network.services.ftp && !services.ftp)
-        services.ftp = ftpd_init(network.ftp_port);
-#endif
-
-#if HTTP_ENABLE
-    if(network.services.http && !services.http) {
-        services.http = httpd_init(network.http_port);
-  #if WEBDAV_ENABLE
-        if(network.services.webdav && !services.webdav)
-            services.webdav = webdav_init();
-  #endif
-  #if SSDP_ENABLE
-        if(network.services.ssdp && !services.ssdp)
-            services.ssdp = ssdp_init(get_info(if_name));
-  #endif
-    }
-#endif
-
-#if WEBSOCKET_ENABLE
-    if(network.services.websocket && !services.websocket)
-        services.websocket = websocketd_init(network.websocket_port);
-#endif
-
-#if MDNS_ENABLE
-    if(*network.hostname && network.services.mdns && !services.mdns) {
-
-        mdns_resp_init();
-
-        if((services.mdns = mdns_resp_add_netif(netif_default, network.hostname, MDNS_TTL) == ERR_OK)) {
-
-            mdns_resp_add_service(netif_default, network.hostname, "_device-info", DNSSD_PROTO_TCP, 0, MDNS_TTL, mdns_device_info, "version=" GRBL_VERSION);
-
-            if(services.http)
-                mdns_resp_add_service(netif_default, network.hostname, "_http", DNSSD_PROTO_TCP, network.http_port, MDNS_TTL, mdns_service_info, "path=/");
-            if(services.webdav)
-                mdns_resp_add_service(netif_default, network.hostname, "_webdav", DNSSD_PROTO_TCP, network.http_port, MDNS_TTL, mdns_service_info, "path=/");
-            if(services.websocket)
-                mdns_resp_add_service(netif_default, network.hostname, "_websocket", DNSSD_PROTO_TCP, network.websocket_port, MDNS_TTL, mdns_service_info, NULL);
-            if(services.telnet)
-                mdns_resp_add_service(netif_default, network.hostname, "_telnet", DNSSD_PROTO_TCP, network.telnet_port, MDNS_TTL, mdns_service_info, NULL);
-            if(services.ftp)
-                mdns_resp_add_service(netif_default, network.hostname, "_ftp", DNSSD_PROTO_TCP, network.ftp_port, MDNS_TTL, mdns_service_info, "path=/");
-
-//            mdns_resp_announce(netif_default);
-        }
-    }
-#endif
-
-#if MQTT_ENABLE
-    if(!network_status.mqtt_connected)
-        mqtt_connect(get_info(if_name), &network.mqtt);
-#endif
-
-#if MODBUS_ENABLE & MODBUS_TCP_ENABLED
-    modbus_tcp_client_start();
-#endif
-
-    if(!network_status.ip_aquired) {
-        network_status.ip_aquired = On;
+    if(!network.status.ip_aquired) {
+        network.status.ip_aquired = On;
         status_event_publish((network_flags_t){ .ip_aquired = On });
     }
 }
@@ -237,21 +152,21 @@ static void link_status_callback (struct netif *netif)
 
     bool isLinkUp = netif_is_link_up(netif);
 
-    if(isLinkUp != network_status.link_up) {
+    if(isLinkUp != network.status.link_up) {
 
         network_flags_t changed = { .link_up = On };
 
-        if((network_status.link_up = isLinkUp)) {
-            if(network.ip_mode == IpMode_DHCP && !dhcp_running)
+        if((network.status.link_up = isLinkUp)) {
+            if(network.cfg.ip_mode == IpMode_DHCP && !dhcp_running)
                 dhcp_running = dhcp_start(netif_default) == ERR_OK;
-        } else if(network.ip_mode == IpMode_DHCP && network_status.ip_aquired) {
+        } else if(network.cfg.ip_mode == IpMode_DHCP && network.status.ip_aquired) {
             changed.ip_aquired = On;
-            network_status.ip_aquired = Off;
+            network.status.ip_aquired = Off;
         }
 
         status_event_publish(changed);
 
-        if(network_status.link_up && network.ip_mode == IpMode_Static)
+        if(network.status.link_up && network.cfg.ip_mode == IpMode_Static)
             netif_status_callback(netif);
     }
 }
@@ -270,23 +185,23 @@ static void enet_poll (void *data)
     sys_check_timeouts();
     ethernetif_input(netif_default);
 
-    if(network_status.link_up) switch(++ms) {
+    if(network.status.link_up) switch(++ms) {
 #if TELNET_ENABLE
         case 1:
-            if(services.telnet)
+            if(network.services.telnet)
                 telnetd_poll();
             break;
 #endif
 #if WEBSOCKET_ENABLE
         case 2:
-            if(services.websocket)
+            if(network.services.websocket)
                 websocketd_poll();
             break;
 #endif
         case 3:
             ms = 0;
 #if FTP_ENABLE
-            if(services.ftp)
+            if(network.services.ftp)
                 ftpd_poll();
 #endif
 #if MODBUS_ENABLE & MODBUS_TCP_ENABLED
@@ -302,30 +217,15 @@ bool enet_start (void)
 
     if(nvs_address != 0) {
 
-        *IPAddress = '\0';
-
-        memcpy(&network, &ethernet, sizeof(network_settings_t));
+        memcpy(&network.cfg, &ethernet, sizeof(network_settings_t));
 #ifdef HAS_MAC_SETTING
-        memcpy(&ethif.hwaddr, &network.mac, 6);
-#endif
-
-        if(network.telnet_port == 0)
-            network.telnet_port = NETWORK_TELNET_PORT;
-        if(network.websocket_port == 0)
-            network.websocket_port = NETWORK_WEBSOCKET_PORT;
-        if(network.http_port == 0)
-            network.http_port = NETWORK_HTTP_PORT;
-        if(network.ftp_port == 0)
-            network.ftp_port = NETWORK_FTP_PORT;
-#if MQTT_ENABLE
-        if(network.mqtt.port == 0)
-            network.mqtt.port = NETWORK_MQTT_PORT;
+        memcpy(&ethif.hwaddr, &network.cfg.mac, 6);
 #endif
 
         lwip_init();
 
-        if(network.ip_mode == IpMode_Static)
-            netif_add(&ethif, (ip_addr_t *)&network.ip, (ip_addr_t *)&network.mask, (ip_addr_t *)&network.gateway, NULL, &ethernetif_init, &ethernet_input);
+        if(network.cfg.ip_mode == IpMode_Static)
+            netif_add(&ethif, (ip_addr_t *)&network.cfg.ip, (ip_addr_t *)&network.cfg.mask, (ip_addr_t *)&network.cfg.gateway, NULL, &ethernetif_init, &ethernet_input);
         else
             netif_add(&ethif, NULL, NULL, NULL, NULL, &ethernetif_init, &ethernet_input);
 
@@ -333,21 +233,21 @@ bool enet_start (void)
         netif_set_link_callback(netif_default, link_status_callback);
         netif_set_status_callback(netif_default, netif_status_callback);
 
-        netif_index_to_name(1, if_name);
+        netif_index_to_name(1, network.if_name);
 #if LWIP_NETIF_HOSTNAME
-        netif_set_hostname(netif_default, network.hostname);
+        netif_set_hostname(netif_default, network.cfg.hostname);
 #endif
 
-        network_status.interface_up = On;
+        network.status.interface_up = On;
         status_event_publish((network_flags_t){ .interface_up = On });
 
 #if SNTP_ENABLE
-        networking_start_sntp(&network);
+        networking_start_sntp(&network.cfg);
 #endif
 
 #if MDNS_ENABLE || SSDP_ENABLE || LWIP_IGMP
 
-        if(network.services.mdns || network.services.ssdp) {
+        if(network.cfg.services.mdns || network.cfg.services.ssdp) {
 
             ETH_MACFilterConfigTypeDef filters;
 

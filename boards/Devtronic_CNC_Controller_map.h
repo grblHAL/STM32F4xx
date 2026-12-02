@@ -173,8 +173,6 @@
 
 // Spindle encoder pins.
 #if SPINDLE_ENCODER_ENABLE
-#define RPM_COUNTER_N           2
-#define RPM_TIMER_N             3
 #define SPINDLE_INDEX_PORT      GPIOB
 #define SPINDLE_INDEX_PIN       4
 #define SPINDLE_PULSE_PORT      GPIOA

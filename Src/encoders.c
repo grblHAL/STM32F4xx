@@ -66,6 +66,8 @@ typedef struct {
 
 #if SPINDLE_ENCODER_ENABLE
 
+extern TIM_TypeDef *timer_get_hw (hal_timer_t *timer);
+
 typedef struct {
     int16_t count_h;
     __IO uint32_t *cr1; // shortcut to timer CR1 register
@@ -488,6 +490,8 @@ static bool encoder_add (uint32_t id)
 
         if(sp_encoder.on_settings_changed == NULL && timer_get_cap(encoder->timer).comp3) {
 
+            hal.driver_cap.spindle_encoder = true;
+
             sp_encoder.on_settings_changed = grbl.on_settings_changed;
             grbl.on_settings_changed = spindle_encoder_cfg;
 
@@ -525,86 +529,89 @@ void encoder_pin_claimed (uint8_t port, xbar_t *pin)
 
 #if SPINDLE_ENCODER_ENABLE || (QEI_ENABLE && defined(QEI_PORT))
 
+static hal_timer_t *get_timer (void)
+{
+    hal_timer_t t;
+
+    if(!(t = hal.timer.claim((timer_cap_t){ .periodic = Off, .resolution = Timer_32bit }, 1000)))
+        t = hal.timer.claim((timer_cap_t){ .periodic = Off, .resolution = Timer_16bit }, 1000);
+
+    return t;
+}
+
 void driver_encoders_init (void)
 {
-#if SPINDLE_ENCODER_ENABLE
+#if SPINDLE_ENCODER_ENABLE && defined(SPINDLE_PULSE_PIN)
 
-    hal_timer_t timer;
-
-    if((timer = timer_claim(RPM_TIMER))) {
-
-        RPM_TIMER->PSC = timer_clk_enable(RPM_TIMER) / 1000000UL * TIMESTAMP_RESOLUTION - 1;
-        if(timer_get_resolution(RPM_TIMER) == Timer_16bit) {
-            timer_cfg_t cfg = {
-                .timeout_callback = tstamp_overflow
-            };
-            timerCfg(timer, &cfg);
-        }
-        RPM_TIMER->CR1 = TIM_CR1_CKD_1|TIM_CR1_URS|TIM_CR1_CEN;
-
-        timestamp.cnt = &RPM_TIMER->CNT;
-        timestamp.egr = &RPM_TIMER->EGR;
-    }
-
-#ifdef SPINDLE_PULSE_PIN
-
+    hal_timer_t counter;
     uint_fast8_t idx = sizeof(counters) / sizeof(stm32_pcnt_hw_t);
 
     if(idx) do {
         idx--;
-        if(counters[idx].port == SPINDLE_PULSE_PORT && counters[idx].pin == SPINDLE_PULSE_PIN && (timer = timer_claim(counters[idx].timer))) {
+        if(counters[idx].port == SPINDLE_PULSE_PORT && counters[idx].pin == SPINDLE_PULSE_PIN && (counter = timer_claim(counters[idx].timer))) {
 
-            sp_encoder.timer = counters[idx].timer;
-
-            timer_clk_enable(sp_encoder.timer);
-
-            sp_encoder.cr1 = &sp_encoder.timer->CR1;
-            sp_encoder.cnt = &sp_encoder.timer->CNT;
-            sp_encoder.ccr = &sp_encoder.timer->CCR1;
-            sp_encoder.timer->PSC = 0;
-            sp_encoder.timer->ARR = 65535;
-//            sp_encoder.timer->CCER = TIM_CCER_CC1E; // Fails with F411 for some reason
-            sp_encoder.timer->SMCR = counters[idx].ecm ? (TIM_SMCR_SMS_0|TIM_SMCR_SMS_1|TIM_SMCR_SMS_2|TIM_SMCR_ETF_2|TIM_SMCR_ETF_3|TIM_SMCR_TS_0|TIM_SMCR_TS_2) : TIM_SMCR_ECE;
-
-            HAL_NVIC_EnableIRQ(RPM_COUNTER_IRQn);
-            GPIO_InitTypeDef GPIO_Init = {
-                .Speed = GPIO_SPEED_FREQ_LOW,
-                .Mode = GPIO_MODE_AF_PP,
-                .Pin = (1 << SPINDLE_PULSE_PIN),
-                .Pull = GPIO_PULLUP,
-                .Speed = GPIO_SPEED_FREQ_LOW,
-                .Alternate = counters[idx].af
-            };
-
-            HAL_GPIO_Init(SPINDLE_PULSE_PORT, &GPIO_Init);
-
+            hal_timer_t timer;
+            TIM_TypeDef *rpm_timer = NULL;
             timer_cfg_t cfg = {
                 .context = &sp_encoder,
                 .timeout_callback = timer_get_resolution(sp_encoder.timer) == Timer_16bit ? spindle_encoder_overflow : NULL,
                 .irq0_callback = spindle_encoder_irq
             };
 
-            timerCfg(timer, &cfg);
+            timer_clk_enable(counters[idx].timer);
 
-            static const periph_pin_t ssp = {
-                .function = Input_SpindlePulse,
-                .group = PinGroup_SpindlePulse,
-                .port = SPINDLE_PULSE_PORT,
-                .pin = SPINDLE_PULSE_PIN,
-                .mode = { .mask = PINMODE_NONE }
-            };
+            if((hal.driver_cap.spindle_encoder = !!((timer = get_timer()) && (rpm_timer = timer_get_hw(timer)) && timerCfg(counter, &cfg)))) {
 
-            hal.periph_port.register_pin(&ssp);
+                static const periph_pin_t ssp = {
+                    .function = Input_SpindlePulse,
+                    .group = PinGroup_SpindlePulse,
+                    .port = SPINDLE_PULSE_PORT,
+                    .pin = SPINDLE_PULSE_PIN,
+                    .mode = { .mask = PINMODE_NONE }
+                };
 
-            sp_encoder.on_settings_changed = grbl.on_settings_changed;
-            grbl.on_settings_changed = spindle_encoder_cfg;
+                GPIO_InitTypeDef GPIO_Init = {
+                    .Speed = GPIO_SPEED_FREQ_LOW,
+                    .Mode = GPIO_MODE_AF_PP,
+                    .Pin = (1 << SPINDLE_PULSE_PIN),
+                    .Pull = GPIO_PULLUP,
+                    .Speed = GPIO_SPEED_FREQ_LOW,
+                    .Alternate = counters[idx].af
+                };
+
+                sp_encoder.timer = counters[idx].timer;
+
+                rpm_timer->PSC = timer_clk_enable(rpm_timer) / 1000000UL * TIMESTAMP_RESOLUTION - 1;
+                if(timer_get_resolution(rpm_timer) == Timer_16bit) {
+                    timer_cfg_t cfg = {
+                        .timeout_callback = tstamp_overflow
+                    };
+                    timerCfg(timer, &cfg);
+                }
+                rpm_timer->CR1 = TIM_CR1_CKD_1|TIM_CR1_URS|TIM_CR1_CEN;
+                timestamp.cnt = &rpm_timer->CNT;
+                timestamp.egr = &rpm_timer->EGR;
+
+                sp_encoder.cr1 = &sp_encoder.timer->CR1;
+                sp_encoder.cnt = &sp_encoder.timer->CNT;
+                sp_encoder.ccr = &sp_encoder.timer->CCR1;
+                sp_encoder.timer->PSC = 0;
+                sp_encoder.timer->ARR = 65535;
+    //            sp_encoder.timer->CCER = TIM_CCER_CC1E; // Fails with F411 for some reason
+                sp_encoder.timer->SMCR = counters[idx].ecm ? (TIM_SMCR_SMS_0|TIM_SMCR_SMS_1|TIM_SMCR_SMS_2|TIM_SMCR_ETF_2|TIM_SMCR_ETF_3|TIM_SMCR_TS_0|TIM_SMCR_TS_2) : TIM_SMCR_ECE;
+
+                HAL_GPIO_Init(SPINDLE_PULSE_PORT, &GPIO_Init);
+                hal.periph_port.register_pin(&ssp);
+
+                sp_encoder.on_settings_changed = grbl.on_settings_changed;
+                grbl.on_settings_changed = spindle_encoder_cfg;
+            }
 
             break;
         }
     } while(idx);
 
-#endif // SPINDLE_PULSE_PIN
-#endif // SPINDLE_ENCODER_ENABLE
+#endif // SPINDLE_ENCODER_ENABLE && SPINDLE_PULSE_PIN
 
 #ifdef QEI_PORT
     encoder_add(QEI_PORT);
