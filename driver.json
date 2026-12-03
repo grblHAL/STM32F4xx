@@ -323,7 +323,8 @@
       },
       "symbols" : {
         "STM32F429xx": "",
-        "HSE_VALUE": 12000000
+        "HSE_VALUE": 12000000,
+        "HAS_BOOTLOADER": ""
       }
     },
     {
@@ -369,7 +370,8 @@
       },
       "symbols" : {
         "STM32F446xx": "",
-        "HSE_VALUE": 12000000
+        "HSE_VALUE": 12000000,
+        "HAS_BOOTLOADER": ""
       }
     },
     {
