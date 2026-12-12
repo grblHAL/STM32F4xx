@@ -4,7 +4,7 @@
 
   Part of grblHAL
 
-  Copyright (c) 2019-2025 Terje Io
+  Copyright (c) 2019-2026 Terje Io
 
   grblHAL is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -81,13 +81,13 @@ static inline bool usb_write (void)
 
     txbuf.s = txbuf.use_tx2data ? txbuf.data2 : txbuf.data;
 
-    while(CDC_Transmit_FS(txbuf.s, txbuf.length) == USBD_BUSY) {
+    while(usb_linestate.pin.dtr && CDC_Transmit_FS(txbuf.s, txbuf.length) == USBD_BUSY) {
         if(!hal.stream_blocking_callback())
             return false;
     }
 
     if(txbuf.length % 64 == 0) {
-        while(CDC_Transmit_FS(&dummy, 0) == USBD_BUSY) {
+        while(usb_linestate.pin.dtr && CDC_Transmit_FS(&dummy, 0) == USBD_BUSY) {
             if(!hal.stream_blocking_callback())
                 return false;
         }
@@ -97,7 +97,7 @@ static inline bool usb_write (void)
     txbuf.s = txbuf.use_tx2data ? txbuf.data2 : txbuf.data;
     txbuf.length = 0;
 
-    return true;
+    return true; // usb_linestate.pin.dtr
 }
 
 //

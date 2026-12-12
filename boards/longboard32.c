@@ -236,7 +236,6 @@ static bool driverSetup (settings_t *settings)
 
 void board_init (void)
 {
-    xbar_t *port;
 
 #if defined(MODBUS_DIR_AUX) && !(MODBUS_ENABLE & MODBUS_RTU_DIR_ENABLED)
 
@@ -253,9 +252,9 @@ void board_init (void)
 
 #if !TOOLSETTER_ENABLE
 
-    uint8_t tool_probe_port = SLB_TLS_AUX_INPUT;
-
+    xbar_t *port;
     io_port_cfg_t d_in;
+    uint8_t tool_probe_port = SLB_TLS_AUX_INPUT;
 
     if(ioports_cfg(&d_in, Port_Digital, Port_Input)->n_ports && (port = d_in.claim(&d_in, &tool_probe_port, NULL, (pin_cap_t){}))) {
 

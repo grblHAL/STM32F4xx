@@ -474,6 +474,11 @@ bool timerStop (hal_timer_t timer)
     return true;
 }
 
+__attribute__((always_inline)) static inline bool _irq (TIM_TypeDef *timer)
+{
+    return timer->SR & timer->DIER;
+}
+
 __attribute__((always_inline)) static inline void _irq_handler (TIM_TypeDef *timer, timer_cfg_t *cfg)
 {
     uint32_t irq = timer->SR & timer->DIER;
@@ -502,11 +507,6 @@ enum {
 #undef LAST_TIDX
 #define LAST_TIDX TIM1_IDX
 
-void TIM1_UP_TIM10_IRQHandler (void)
-{
-    _irq_handler(TIM1, &timers[TIM1_IDX].cfg);
-}
-
 #endif // TIM1
 
 #if !IS_TIMER_CLAIMED(TIM2_BASE)
@@ -517,11 +517,6 @@ enum {
 };
 #undef LAST_TIDX
 #define LAST_TIDX TIM2_IDX
-
-void TIM2_IRQHandler (void)
-{
-    _irq_handler(TIM2, &timers[TIM2_IDX].cfg);
-}
 
 #endif // TIM2
 
@@ -534,11 +529,6 @@ enum {
 #undef LAST_TIDX
 #define LAST_TIDX TIM3_IDX
 
-void TIM3_IRQHandler (void)
-{
-    _irq_handler(TIM3, &timers[TIM3_IDX].cfg);
-}
-
 #endif // TIM3
 
 #if !IS_TIMER_CLAIMED(TIM4_BASE)
@@ -549,11 +539,6 @@ enum {
 };
 #undef LAST_TIDX
 #define LAST_TIDX TIM4_IDX
-
-void TIM4_IRQHandler (void)
-{
-    _irq_handler(TIM4, &timers[TIM4_IDX].cfg);
-}
 
 #endif // TIM4
 
@@ -566,11 +551,6 @@ enum {
 #undef LAST_TIDX
 #define LAST_TIDX TIM5_IDX
 
-void TIM5_IRQHandler (void)
-{
-    _irq_handler(TIM5, &timers[TIM5_IDX].cfg);
-}
-
 #endif // TIM5
 
 #if !IS_TIMER_CLAIMED(TIM6_BASE)
@@ -581,11 +561,6 @@ enum {
 };
 #undef LAST_TIDX
 #define LAST_TIDX TIM6_IDX
-
-void TIM6_DAC_IRQHandler (void)
-{
-    _irq_handler(TIM6, &timers[TIM6_IDX].cfg);
-}
 
 #endif // TIM6
 
@@ -598,11 +573,6 @@ enum {
 #undef LAST_TIDX
 #define LAST_TIDX TIM7_IDX
 
-void TIM7_IRQHandler (void)
-{
-    _irq_handler(TIM7, &timers[TIM7_IDX].cfg);
-}
-
 #endif // TIM7
 
 #ifdef TIM8
@@ -613,11 +583,6 @@ enum {
 };
 #undef LAST_TIDX
 #define LAST_TIDX TIM8_IDX
-
-void TIM8_IRQHandler (void)
-{
-    _irq_handler(TIM8, &timers[TIM8_IDX].cfg);
-}
 
 #endif // TIM8
 
@@ -630,11 +595,6 @@ enum {
 #undef LAST_TIDX
 #define LAST_TIDX TIM9_IDX
 
-void TIM9_IRQHandler (void)
-{
-    _irq_handler(TIM9, &timers[TIM9_IDX].cfg);
-}
-
 #endif // TIM9
 
 #ifdef TIM10
@@ -645,11 +605,6 @@ enum {
 };
 #undef LAST_TIDX
 #define LAST_TIDX TIM10_IDX
-
-void TIM10_IRQHandler (void)
-{
-    _irq_handler(TIM10, &timers[TIM10_IDX].cfg);
-}
 
 #endif // TIM10
 
@@ -662,11 +617,6 @@ enum {
 #undef LAST_TIDX
 #define LAST_TIDX TIM11_IDX
 
-void TIM11_IRQHandler (void)
-{
-    _irq_handler(TIM11, &timers[TIM11_IDX].cfg);
-}
-
 #endif // TIM11
 
 #ifdef TIM12
@@ -677,11 +627,6 @@ enum {
 };
 #undef LAST_TIDX
 #define LAST_TIDX TIM12_IDX
-
-void TIM12_IRQHandler (void)
-{
-    _irq_handler(TIM12, &timers[TIM12_IDX].cfg);
-}
 
 #endif // TIM12
 
@@ -694,11 +639,6 @@ enum {
 #undef LAST_TIDX
 #define LAST_TIDX TIM13_IDX
 
-void TIM13_IRQHandler (void)
-{
-    _irq_handler(TIM13, &timers[TIM13_IDX].cfg);
-}
-
 #endif // TIM13
 
 #ifdef TIM14
@@ -710,7 +650,144 @@ enum {
 #undef LAST_TIDX
 #define LAST_TIDX TIM14_IDX
 
-void TIM14_IRQHandler (void)
+#endif // TIM14
+
+#if !IS_TIMER_CLAIMED(TIM1_BASE)
+
+void TIM1_UP_TIM10_IRQHandler (void)
+{
+#ifdef TIM10
+    if(_irq(TIM10))
+        _irq_handler(TIM10, &timers[TIM10_IDX].cfg);
+    if(_irq(TIM1))
+#endif
+    _irq_handler(TIM1, &timers[TIM1_IDX].cfg);
+}
+
+void TIM1_CC_IRQHandler (void)
+{
+    _irq_handler(TIM1, &timers[TIM1_IDX].cfg);
+}
+
+#endif // TIM1
+
+#if !IS_TIMER_CLAIMED(TIM2_BASE)
+
+void TIM2_IRQHandler (void)
+{
+    _irq_handler(TIM2, &timers[TIM2_IDX].cfg);
+}
+
+#endif // TIM2
+
+#if !IS_TIMER_CLAIMED(TIM3_BASE)
+
+void TIM3_IRQHandler (void)
+{
+    _irq_handler(TIM3, &timers[TIM3_IDX].cfg);
+}
+
+#endif // TIM3
+
+#if !IS_TIMER_CLAIMED(TIM4_BASE)
+
+void TIM4_IRQHandler (void)
+{
+    _irq_handler(TIM4, &timers[TIM4_IDX].cfg);
+}
+
+#endif // TIM4
+
+#if !IS_TIMER_CLAIMED(TIM5_BASE)
+
+void TIM5_IRQHandler (void)
+{
+    _irq_handler(TIM5, &timers[TIM5_IDX].cfg);
+}
+
+#endif // TIM5
+
+#if !IS_TIMER_CLAIMED(TIM6_BASE)
+
+void TIM6_DAC_IRQHandler (void)
+{
+    _irq_handler(TIM6, &timers[TIM6_IDX].cfg);
+}
+
+#endif // TIM6
+
+#if defined(TIM7) && !IS_TIMER_CLAIMED(TIM7_BASE)
+
+void TIM7_IRQHandler (void)
+{
+    _irq_handler(TIM7, &timers[TIM7_IDX].cfg);
+}
+
+#endif // TIM7
+
+#ifdef TIM8
+
+void TIM8_IRQHandler (void)
+{
+    _irq_handler(TIM8, &timers[TIM8_IDX].cfg);
+}
+
+void TIM8_UP_TIM13_IRQHandler (void)
+{
+#ifdef TIM13
+    if(_irq(TIM13))
+        _irq_handler(TIM13, &timers[TIM13_IDX].cfg);
+    if(_irq(TIM8))
+#endif
+    _irq_handler(TIM8, &timers[TIM8_IDX].cfg);
+}
+
+void TIM8_CC_IRQHandler (void)
+{
+    _irq_handler(TIM8, &timers[TIM8_IDX].cfg);
+}
+
+#endif // TIM8
+
+#ifdef TIM9
+
+void TIM1_BRK_TIM9_IRQHandler (void)
+{
+    _irq_handler(TIM9, &timers[TIM9_IDX].cfg);
+}
+
+#endif // TIM9
+
+#if defined(TIM10) && IS_TIMER_CLAIMED(TIM1_BASE)
+
+void TIM1_UP_TIM10_IRQHandler (void)
+{
+    _irq_handler(TIM10, &timers[TIM10_IDX].cfg);
+}
+
+#endif // TIM10
+
+#ifdef TIM11
+
+void TIM1_TRG_COM_TIM11_IRQHandler (void)
+{
+    _irq_handler(TIM11, &timers[TIM11_IDX].cfg);
+}
+
+#endif // TIM11
+
+#ifdef TIM12
+
+void TIM8_BRK_TIM12_IRQHandler (void)
+{
+    _irq_handler(TIM12, &timers[TIM12_IDX].cfg);
+}
+
+#endif // TIM12
+
+#ifdef TIM14
+
+void TIM8_TRG_COM_TIM14_IRQHandler (void)
 {
     _irq_handler(TIM14, &timers[TIM14_IDX].cfg);
 }
