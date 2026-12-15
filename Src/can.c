@@ -5,7 +5,7 @@
   Part of grblHAL
 
   Copyright (c) 2022 Jon Escombe
-  Copyright (c) 2024 Terje Io
+  Copyright (c) 2024-2026 Terje Io
 
   grblHAL is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -49,7 +49,7 @@ bool can_put (canbus_message_t message, bool ext_id)
 
     TxHeader.DLC = message.len;
     TxHeader.IDE = ext_id ? CAN_ID_EXT : CAN_ID_STD;
-    TxHeader.RTR = CAN_RTR_DATA;
+    TxHeader.RTR = message.remote ? CAN_RTR_REMOTE : CAN_RTR_DATA;
     if(ext_id)
         TxHeader.ExtId = message.id;
     else

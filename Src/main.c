@@ -100,17 +100,33 @@ static void SystemClock_Config (void)
     __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
 
     RCC_OscInitTypeDef RCC_OscInitStruct = {
-#if RTC_ENABLE
-        .OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSE,
-        .LSEState       = RCC_LSE_ON,
+#if NUCLEO_64_HSECLK
+  #if RTC_ENABLE
+        .OscillatorType = RCC_OSCILLATORTYPE_HSE|RCC_OSCILLATORTYPE_LSE,
+        .LSEState = RCC_LSE_ON,
+  #else
+        .OscillatorType = RCC_OSCILLATORTYPE_HSE,
+  #endif
+  #if NUCLEO_64_HSECLK == 1
+        .HSEState = RCC_HSE_BYPASS,
+  #else
+        .HSEState = RCC_HSE_ON,
+  #endif
+        .PLL.PLLSource = RCC_PLLSOURCE_HSE,
+        .PLL.PLLM = (uint32_t)HSE_VALUE / 1000000UL,
 #else
+  #if RTC_ENABLE
+        .OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSE,
+        .LSEState = RCC_LSE_ON,
+  #else
         .OscillatorType = RCC_OSCILLATORTYPE_HSI,
-#endif
+  #endif
         .HSIState = RCC_HSI_ON,
         .HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT,
-        .PLL.PLLState = RCC_PLL_ON,
         .PLL.PLLSource = RCC_PLLSOURCE_HSI,
         .PLL.PLLM = 16,
+#endif
+        .PLL.PLLState = RCC_PLL_ON,
         .PLL.PLLN = 360,
         .PLL.PLLP = RCC_PLLP_DIV2,
         .PLL.PLLQ = 2,
@@ -264,17 +280,33 @@ static void SystemClock_Config (void)
   #ifdef NUCLEO_F411
 
     RCC_OscInitTypeDef RCC_OscInitStruct = {
-#if RTC_ENABLE
-        .OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSE,
-        .LSEState       = RCC_LSE_ON,
+#if NUCLEO_64_HSECLK
+  #if RTC_ENABLE
+        .OscillatorType = RCC_OSCILLATORTYPE_HSE|RCC_OSCILLATORTYPE_LSE,
+        .LSEState = RCC_LSE_ON,
+  #else
+        .OscillatorType = RCC_OSCILLATORTYPE_HSE,
+  #endif
+  #if NUCLEO_64_HSECLK == 1
+        .HSEState = RCC_HSE_BYPASS,
+  #else
+        .HSEState = RCC_HSE_ON,
+  #endif
+        .PLL.PLLSource = RCC_PLLSOURCE_HSE,
+        .PLL.PLLM = (uint32_t)HSE_VALUE / 1000000UL,
 #else
+  #if RTC_ENABLE
+        .OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSE,
+        .LSEState = RCC_LSE_ON,
+  #else
         .OscillatorType = RCC_OSCILLATORTYPE_HSI,
-#endif
+  #endif
         .HSIState = RCC_HSI_ON,
         .HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT,
-        .PLL.PLLState = RCC_PLL_ON,
         .PLL.PLLSource = RCC_PLLSOURCE_HSI,
         .PLL.PLLM = 16,
+#endif
+        .PLL.PLLState = RCC_PLL_ON,
         .PLL.PLLN = 336,
         .PLL.PLLP = RCC_PLLP_DIV4,
         .PLL.PLLQ = 4
@@ -330,17 +362,32 @@ static void SystemClock_Config (void)
   #ifdef NUCLEO_F401
 
     RCC_OscInitTypeDef RCC_OscInitStruct = {
-#if RTC_ENABLE
-        .OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSE,
-        .LSEState       = RCC_LSE_ON,
+#if NUCLEO_64_HSECLK
+  #if RTC_ENABLE
+        .OscillatorType = RCC_OSCILLATORTYPE_HSE|RCC_OSCILLATORTYPE_LSE,
+        .LSEState = RCC_LSE_ON,
+  #else
+        .OscillatorType = RCC_OSCILLATORTYPE_HSE,
+  #endif
+  #if NUCLEO_64_HSECLK == 1
+        .HSEState = RCC_HSE_BYPASS,
+  #else
+        .HSEState = RCC_HSE_ON,
+  #endif
+        .PLL.PLLSource = RCC_PLLSOURCE_HSE,
+        .PLL.PLLM = (uint32_t)HSE_VALUE / 1000000UL,
 #else
+  #if RTC_ENABLE
+        .OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSE,
+        .LSEState = RCC_LSE_ON,
+  #else
         .OscillatorType = RCC_OSCILLATORTYPE_HSI,
-#endif
+  #endif
         .HSIState = RCC_HSI_ON,
         .HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT,
-        .PLL.PLLState = RCC_PLL_ON,
         .PLL.PLLSource = RCC_PLLSOURCE_HSI,
         .PLL.PLLM = 16,
+#endif
         .PLL.PLLN = 336,
         .PLL.PLLP = RCC_PLLP_DIV4,
         .PLL.PLLQ = 4
@@ -366,6 +413,20 @@ static void SystemClock_Config (void)
 #endif
 
     if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK) {
+
+#if NUCLEO_64_HSECLK
+  #if RTC_ENABLE
+        RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSE;
+  #else
+        RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
+  #endif
+        RCC_OscInitStruct.HSEState = RCC_HSE_OFF;
+        RCC_OscInitStruct.HSIState = RCC_HSI_ON;
+        RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+        RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSI;
+        RCC_OscInitStruct.PLL.PLLM = 16;
+        if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
+#endif
         Error_Handler();
     }
 
