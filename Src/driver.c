@@ -1721,7 +1721,7 @@ static void aux_irq_handler (uint8_t port, bool state)
         }
         signals.mask |= aux_in->signal.mask;
         if(aux_in->irq_mode == IRQ_Mode_Change)
-            signals.deasserted = hal.port.wait_on_input(Port_Digital, aux_in->port, WaitMode_Immediate, 0.0f) == 0;
+            signals.deasserted = ioport_wait_on_input(Port_Digital, aux_in->port, WaitMode_Immediate, 0.0f) == 0;
     }
 
     if(signals.mask) {
@@ -1737,7 +1737,7 @@ __attribute__((weak)) void motor_fault_add_pin (input_signal_t *input, xbar_t *p
 }
 
 #ifdef USE_EXPANDERS
-__attribute__((weak)) bool input_add_expander_pin (xbar_t *pin)
+__attribute__((weak)) bool input_add_expander_pin (uint8_t port, xbar_t *pin)
 {
     return false;
 }
@@ -1749,7 +1749,7 @@ static bool aux_claim_explicit (aux_ctrl_t *aux_ctrl)
 
 #ifdef USE_EXPANDERS
     if(aux_ctrl->gpio.port == (void *)EXPANDER_PORT)
-        return input_add_expander_pin((xbar_t *)aux_ctrl->input);
+        return input_add_expander_pin(aux_ctrl->port, (xbar_t *)aux_ctrl->input);
 #endif
 
     if(aux_ctrl->input == NULL) {
@@ -2800,7 +2800,7 @@ bool driver_init (void)
 #else
     hal.info = "STM32F401";
 #endif
-    hal.driver_version = "261202";
+    hal.driver_version = "261216";
     hal.driver_url = GRBL_URL "/STM32F4xx";
 #ifdef BOARD_NAME
     hal.board = BOARD_NAME;

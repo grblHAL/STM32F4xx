@@ -192,7 +192,7 @@ static bool dac_init (xbar_t *output, pwm_config_t *config, bool persistent)
     }
 
     if(port == NULL && !aux_out_analog[output->id].mode.claimed)
-        hal.port.claim(Port_Analog, Port_Output, &output->id, "N/A");
+        ioport_claim(Port_Analog, Port_Output, &output->id, "N/A");
 
     return !!port;
 }
@@ -272,7 +272,7 @@ static bool init_pwm (xbar_t *output, pwm_config_t *config, bool persistent)
     }
 
     if(!ok && !aux_out_analog[output->id].mode.claimed)
-        hal.port.claim(Port_Analog, Port_Output, &output->id, "N/A");
+        ioport_claim(Port_Analog, Port_Output, &output->id, "N/A");
 
     return ok;
 }
