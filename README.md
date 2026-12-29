@@ -65,7 +65,7 @@ Be aware that the [Bootloader_and_Firmware](https://github.com/GadgetAngel/BTT_S
 
 2021-08-10: Added support for [BTT SKR 2](https://www.bigtree-tech.com/products/bigtreetech-skr-2.html), this is based on a STM32F407 processor with a 8MHz crystal.
 
-2021-05-28: Added support for [BTT SKR PRO](https://www.bigtree-tech.com/products/bigtreetech-skr-pro-v1-2.html), this is based on a STM32F407 processor with a 25MHz crystal.
+2021-05-28: Added support for [BTT SKR PRO](https://www.bigtree-tech.com/products/bigtreetech-skr-pro-v1-2.html), this is based on a STM32F407 processor with a 8MHz crystal.
 
 
 # Building grblHAL with Eclipse
@@ -78,7 +78,7 @@ Select the processor to build for from the build tool dropdown to build. The `.b
 | Build configuration              | Targets                          | Linker script                |
 |----------------------------------|----------------------------------|------------------------------|
 | Release F401 Blackpill           | F401 Blackpill                   | STM32F401CCUX_FLASH.ld       | 
-| Release F407 25MHz               | BT SKR PRO                       | STM32F407VGTX_FLASH.ld       |
+| Release F407 8MHz                | BT SKR PRO                       | STM32F407VGTX_FLASH.ld       |
 | Release F407 8MHz                | BTT SKR 2.0, STM32F407 Discovery | STM32F407VGTX_FLASH.ld       |
 | Release F407 8MHz 32K Bootloader | BTT SKR 2.0                      | STM32F407VGTX_BL32K_FLASH.ld |
 | Release F411 Blackpill           | F411 Blackpill                   | STM32F411CEUX_FLASH.ld       |
